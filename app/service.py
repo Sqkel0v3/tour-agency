@@ -1,4 +1,3 @@
-"""Бизнес-операции над заявкой. Каждое действие выполняется в одной транзакции."""
 import uuid
 from datetime import datetime
 
@@ -86,7 +85,7 @@ def perform_action(
         raise InvalidData(f"Неизвестное действие {action!r}")
     with session.begin():
         request = _get(session, request_id, lock=True)
-        state = state_for(request.status)          # состояние восстанавливается по status
+        state = state_for(request.status)
         if action not in state.actions:
             raise InvalidTransition(
                 f"Действие {action!r} недопустимо в состоянии {request.status!r}"

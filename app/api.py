@@ -1,4 +1,3 @@
-"""Эндпоинты /api/v1/tour-requests."""
 import uuid
 from collections.abc import Iterator
 from datetime import datetime
@@ -31,11 +30,7 @@ RoleHeader = Annotated[str, Header(alias="X-Role", min_length=1)]
 
 
 def actor_header(x_actor: Annotated[str, Header(alias="X-Actor", min_length=1, max_length=600)]):
-    """Имя исполнителя из X-Actor.
 
-    Значение заголовка HTTP однобайтовое, поэтому имя на кириллице передаётся
-    в URL-кодировке (%D0%98...); «сырые» байты UTF-8 тоже принимаются.
-    """
     try:
         x_actor = x_actor.encode("latin-1").decode("utf-8")
     except (UnicodeEncodeError, UnicodeDecodeError):

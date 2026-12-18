@@ -1,4 +1,3 @@
-"""Схемы запросов и ответов (Pydantic)."""
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
@@ -29,21 +28,17 @@ class TourRequestCreate(BaseModel):
 
 
 class ActionRequest(BaseModel):
-    """Тело действия: комментарий и поля заявки, которые меняет действие."""
 
     model_config = ConfigDict(extra="forbid")
 
     comment: str | None = Field(default=None, max_length=1000)
-    # submit: клиент может исправить поля заявки
     client_name: str | None = Field(default=None, min_length=1, max_length=200)
     destination: str | None = Field(default=None, min_length=1, max_length=200)
     departure_date: date | None = None
     return_date: date | None = None
     travelers_count: int | None = Field(default=None, ge=1, le=50)
     budget: Money | None = Field(default=None, gt=0)
-    # confirm_booking: итоговая стоимость тура от туроператора
     tour_price: Money | None = Field(default=None, gt=0)
-    # confirm_payment: сумма, внесённая клиентом
     paid_amount: Money | None = Field(default=None, ge=0)
 
 

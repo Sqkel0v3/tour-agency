@@ -66,11 +66,11 @@ def test_action_not_allowed_in_state_gets_409(create, act):
 
 
 def test_condition_departure_too_soon_gets_422(client, create, act):
-    req = create(days_to_departure=5)  # меньше 7 дней
+    req = create(days_to_departure=5)
     act(req["id"], "submit", "client")
     body = act(req["id"], "send_to_operator", "manager", expected=422)
     assert body["error"] == "condition_failed"
-    # транзакция откатилась: статус и история не изменились
+  
     assert client.get(f"{API}/{req['id']}").json()["status"] == "on_review"
     assert len(client.get(f"{API}/{req['id']}/history").json()) == 2
 
@@ -78,7 +78,7 @@ def test_condition_departure_too_soon_gets_422(client, create, act):
 def test_rework_and_resubmit(create, act):
     req = create()
     act(req["id"], "submit", "client")
-    body = act(req["id"], "return_for_rework", "manager", expected=422)  # без причины
+    body = act(req["id"], "return_for_rework", "manager", expected=422)
     assert body["error"] == "validation_error"
     body = act(req["id"], "return_for_rework", "manager", comment="Уточните даты")
     assert body["status"] == "needs_rework"
@@ -96,7 +96,7 @@ def test_full_path_with_parallel_branches(client, create, act):
     assert body["status"] == "awaiting_payment"
 
     body = act(rid, "confirm_payment", "accountant", expected=422, paid_amount="100000")
-    assert body["error"] == "condition_failed"  # нужна доплата, статус прежний
+    assert body["error"] == "condition_failed"
     body = act(rid, "confirm_payment", "accountant", paid_amount="240000")
     assert body["status"] == "in_fulfillment"
 
@@ -121,7 +121,7 @@ def test_cancel_from_several_states_and_final_state(client, create, act):
     body = act(waiting["id"], "cancel", "client")
     assert (body["status"], body["refund_required"]) == ("cancelled", False)
 
-    # из конечного состояния переходов нет
+  
     act(waiting["id"], "submit", "client", expected=409)
     resp = client.get(f"{API}/{waiting['id']}/actions", headers=headers("client"))
     assert resp.json()["actions"] == []
@@ -154,7 +154,7 @@ def test_system_expires_by_timer(create, act):
 def test_reject_reason_is_kept(client, create, act):
     by_manager = create()
     act(by_manager["id"], "submit", "client")
-    act(by_manager["id"], "reject", "manager", expected=422)  # без причины
+    act(by_manager["id"], "reject", "manager", expected=422)
     body = act(by_manager["id"], "reject", "manager", comment="Нет туров в бюджете")
     assert (body["status"], body["close_reason"]) == ("rejected", "rejected_by_manager")
     assert client.get(f"{API}/{by_manager['id']}/history").json()[-1]["comment"] == (
@@ -199,7 +199,7 @@ def test_list_filters_and_pagination(client, create, act):
     assert resp.status_code == 200
     data = resp.json()
     assert data["total"] == 2
-    assert [i["id"] for i in data["items"]] == [second["id"], first["id"]]  # новые первыми
+    assert [i["id"] for i in data["items"]] == [second["id"], first["id"]]
 
     data = client.get(API, params={"destination": destination,
                                    "status": ["draft", "cancelled"]}).json()

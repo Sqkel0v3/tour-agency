@@ -1,5 +1,3 @@
-# Пароль БД берётся из переменной окружения POSTGRES_PASSWORD
-# (локально — из файла .env, в конвейере — из секрета репозитория).
 x-db-env: &db-env
   POSTGRES_USER: tour
   POSTGRES_DB: tour
@@ -17,7 +15,6 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
-    # порт наружу не публикуется
 
   migrate:
     build: .

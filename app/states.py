@@ -1,14 +1,3 @@
-"""Модель состояний заявки на тур, реализованная паттерном «Состояние».
-
-Один класс на состояние. Класс определяет, какие действия из него допустимы
-и каким ролям, и выполняет действие: проверяет условие перехода, меняет поля
-заявки и возвращает код нового состояния. Объект состояния восстанавливается
-по значению status при каждом запросе функцией state_for().
-
-Обязательные входные данные (причина, цена, сумма оплаты) проверяются как данные
-запроса (ошибка validation_error), условия перехода по полям заявки — как условия
-(ошибка condition_failed). Обе ошибки возвращаются с кодом 422.
-"""
 from datetime import date, timedelta
 from typing import ClassVar
 
@@ -23,12 +12,8 @@ ACCOUNTANT = "accountant"
 SYSTEM = "system"
 ROLES = (CLIENT, MANAGER, OPERATOR, ACCOUNTANT, SYSTEM)
 
-# действие -> роли, которым оно разрешено в состоянии
 Actions = dict[str, frozenset[str]]
 
-# Сроки процесса (дни). Порог дней до вылета покрывает все ожидания после передачи
-# заявки туроператору: ответ туроператора (2 дня) + оплата (3 дня) + оформление
-# документов (2 дня) = 7. Поэтому оплата и документы всегда успевают до вылета.
 OPERATOR_ANSWER_DAYS = 2
 PAYMENT_DAYS = 3
 DOCUMENTS_DAYS = 2
@@ -51,13 +36,11 @@ def require_comment(data: ActionRequest, what: str) -> None:
 
 
 def close(request: TourRequest, status: str, reason: str) -> str:
-    """Перевести заявку в конечное состояние с указанием причины закрытия."""
     request.close_reason = reason
     return status
 
 
 class RequestState:
-    """Базовый класс состояния."""
 
     code: ClassVar[str]
     actions: ClassVar[Actions] = {}
@@ -66,16 +49,10 @@ class RequestState:
         return [a for a, roles in self.actions.items() if role in roles]
 
     def perform(self, action: str, request: TourRequest, data: ActionRequest) -> str:
-        """Выполнить действие и вернуть код нового состояния."""
         return getattr(self, action)(request, data)
 
 
 class CancellableMixin:
-    """Отмена клиентом: доступна во всех состояниях до оформления тура.
-
-    Если бронь уже запрошена, система сообщает туроператору об отмене;
-    если оплата уже получена, отмечается необходимость вернуть деньги.
-    """
 
     def cancel(self, request: TourRequest, data: ActionRequest) -> str:
         if request.paid_amount > 0:
@@ -84,7 +61,6 @@ class CancellableMixin:
 
 
 class SubmitMixin:
-    """Отправка заявки менеджеру (из черновика и после доработки)."""
 
     def submit(self, request: TourRequest, data: ActionRequest) -> str:
         changes = data.model_dump(include=set(EDITABLE_FIELDS), exclude_unset=True)
@@ -137,7 +113,6 @@ class NeedsRework(SubmitMixin, CancellableMixin, RequestState):
     }
 
     def expire(self, request: TourRequest, data: ActionRequest) -> str:
-        # таймер: клиент не вернул исправленную заявку за REWORK_DAYS дней
         return close(request, Expired.code, "no_rework")
 
 
@@ -160,7 +135,6 @@ class AwaitingOperator(CancellableMixin, RequestState):
         return close(request, Rejected.code, "declined_by_operator")
 
     def expire(self, request: TourRequest, data: ActionRequest) -> str:
-        # таймер: туроператор не ответил за OPERATOR_ANSWER_DAYS дня
         return close(request, Expired.code, "no_operator_answer")
 
 
@@ -184,16 +158,10 @@ class AwaitingPayment(CancellableMixin, RequestState):
         return InFulfillment.code
 
     def expire(self, request: TourRequest, data: ActionRequest) -> str:
-        # таймер: клиент не оплатил за PAYMENT_DAYS дня, бронь аннулируется
         return close(request, Expired.code, "not_paid")
 
 
 class InFulfillment(CancellableMixin, RequestState):
-    """Параллельные ветки: оплата туроператору и оформление документов.
-
-    Действие ветки отмечает её поле; статус меняется на completed,
-    когда завершены обе ветки.
-    """
 
     code = "in_fulfillment"
     actions: ClassVar[Actions] = {
@@ -247,5 +215,4 @@ ALL_ACTIONS = frozenset(a for cls in STATE_CLASSES.values() for a in cls.actions
 
 
 def state_for(status: str) -> RequestState:
-    """Восстановить объект состояния по значению status."""
     return STATE_CLASSES[status]()

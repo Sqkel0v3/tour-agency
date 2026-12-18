@@ -1,4 +1,3 @@
-"""Приложение FastAPI «Турагентство: заявки на тур»."""
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from sqlalchemy import text

@@ -1,10 +1,8 @@
-"""Создание схемы БД. Запуск: python -m scripts.create_schema"""
 from sqlalchemy import text
 
-from app import models  # noqa: F401  (регистрирует таблицы в метаданных)
-from app.db import Base, engine
+from app.db import engine
+from app.models import Base
 
-# Записи истории только добавляются: изменение и удаление запрещены на уровне БД.
 APPEND_ONLY_DDL = [
     """
     CREATE OR REPLACE FUNCTION forbid_history_change() RETURNS trigger AS $$

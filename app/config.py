@@ -1,4 +1,3 @@
-"""Настройки подключения к PostgreSQL из переменных окружения."""
 import os
 
 from sqlalchemy import URL

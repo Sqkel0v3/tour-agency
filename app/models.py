@@ -1,4 +1,3 @@
-"""Таблицы заявки на тур и истории действий."""
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
@@ -37,7 +36,6 @@ STATUSES = (
 )
 _STATUS_LIST = ", ".join(f"'{s}'" for s in STATUSES)
 
-# Причина закрытия заявки (заполняется при переходе в конечное состояние)
 CLOSE_REASONS = (
     "completed",
     "rejected_by_manager",
@@ -82,7 +80,6 @@ class TourRequest(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
-    # Поля предметной области
     client_name: Mapped[str] = mapped_column(String(200), nullable=False)
     destination: Mapped[str] = mapped_column(String(200), nullable=False)
     departure_date: Mapped[date] = mapped_column(Date, nullable=False)
@@ -94,11 +91,9 @@ class TourRequest(Base):
         Numeric(12, 2), nullable=False, server_default=text("0")
     )
 
-    # Результаты параллельных веток оформления
     operator_paid: Mapped[bool] = mapped_column(nullable=False, server_default=text("false"))
     documents_issued: Mapped[bool] = mapped_column(nullable=False, server_default=text("false"))
 
-    # Итог заявки: причина закрытия и признак возврата оплаты клиенту при отмене
     close_reason: Mapped[str | None] = mapped_column(String(30))
     refund_required: Mapped[bool] = mapped_column(nullable=False, server_default=text("false"))
 

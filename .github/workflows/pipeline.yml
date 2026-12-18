@@ -6,9 +6,6 @@ on:
   push:
     branches: [main]
 
-# Задачам не задано поле name: имя проверки совпадает с идентификатором задачи
-# (lint, test, build) — по нему настроены обязательные проверки ветки main.
-# lint, test и build выполняются параллельно (без needs).
 jobs:
   lint:
     runs-on: ubuntu-latest
