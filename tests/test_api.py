@@ -11,7 +11,7 @@ from tests.conftest import API, headers, new_request_body
 def test_health(client):
     resp = client.get("/health")
     assert resp.status_code == 200
-    assert resp.json() == {"status": "ok", "db": "down"}
+    assert resp.json() == {"status": "ok", "db": "ok"}
 
 
 def test_create_request(client, create):
