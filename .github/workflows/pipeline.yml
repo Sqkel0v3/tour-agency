@@ -1,0 +1,103 @@
+name: pipeline
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Задачам не задано поле name: имя проверки совпадает с идентификатором задачи
+# (lint, test, build) — по нему настроены обязательные проверки ветки main.
+# lint, test и build выполняются параллельно (без needs).
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Ruff
+        run: ruff check .
+
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: tour
+          POSTGRES_DB: tour
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tour -d tour"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      POSTGRES_HOST: localhost
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Create schema
+        run: python -m scripts.create_schema
+      - name: Pytest
+        run: pytest -v
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build image (without push)
+        run: docker build -t tour-agency:${{ github.sha }} .
+
+  deploy:
+    if: github.event_name == 'push'
+    needs: [lint, test, build]
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      API: http://localhost:8000/api/v1/tour-requests
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start environment
+        run: docker compose up -d --build
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8000/health; then echo; break; fi
+            if [ "$i" -eq 30 ]; then echo "/health не ответил 200"; exit 1; fi
+            sleep 2
+          done
+          DEPARTURE=$(date -d '+30 days' +%F)
+          RETURN=$(date -d '+37 days' +%F)
+          BODY="{\"client_name\": \"Smoke Test\", \"destination\": \"Antalya\",
+                 \"departure_date\": \"$DEPARTURE\", \"return_date\": \"$RETURN\",
+                 \"travelers_count\": 2, \"budget\": 150000}"
+          ID=$(curl -sf -X POST "$API" -H 'Content-Type: application/json' \
+               -H 'X-Role: client' -H 'X-Actor: smoke-test' -d "$BODY" | jq -r .id)
+          echo "Создана заявка $ID"
+          STATUS=$(curl -sf -X POST "$API/$ID/actions/submit" -H 'Content-Type: application/json' \
+                   -H 'X-Role: client' -H 'X-Actor: smoke-test' -d '{}' | jq -r .status)
+          echo "Статус после submit: $STATUS"
+          test "$STATUS" = "on_review"
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Stop environment
+        if: always()
+        run: docker compose down -v

@@ -1,0 +1,46 @@
+# Пароль БД берётся из переменной окружения POSTGRES_PASSWORD
+# (локально — из файла .env, в конвейере — из секрета репозитория).
+x-db-env: &db-env
+  POSTGRES_USER: tour
+  POSTGRES_DB: tour
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Задайте переменную POSTGRES_PASSWORD}
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      <<: *db-env
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tour -d tour"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    # порт наружу не публикуется
+
+  migrate:
+    build: .
+    command: python -m scripts.create_schema
+    environment:
+      <<: *db-env
+      POSTGRES_HOST: db
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build: .
+    environment:
+      <<: *db-env
+      POSTGRES_HOST: db
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  db-data:
