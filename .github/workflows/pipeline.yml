@@ -14,14 +14,13 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: requirements*.txt
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
       - name: Ruff
         run: ruff check .
 
   test:
+    needs: lint
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -45,8 +44,6 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: requirements*.txt
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
       - name: Create schema
@@ -55,6 +52,7 @@ jobs:
         run: pytest -v
 
   build:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
